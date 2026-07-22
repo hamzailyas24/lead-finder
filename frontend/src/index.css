@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-ink-200 dark:border-ink-800;
+  }
+  body {
+    @apply text-ink-900 dark:text-ink-50;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-signal ring-offset-2 ring-offset-ink-50 dark:ring-offset-ink-950;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  .icon-btn {
+    @apply inline-flex items-center justify-center w-8 h-8 rounded-lg text-ink-600 dark:text-ink-300
+           hover:bg-ink-100 dark:hover:bg-ink-800 hover:text-ink-900 dark:hover:text-ink-50 transition-colors;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-signal text-ink-950 font-medium
+           px-4 py-2 hover:bg-signal-dark hover:text-ink-50 transition-colors disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-ink-200 dark:border-ink-800
+           px-4 py-2 text-ink-900 dark:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors;
+  }
+  .input {
+    @apply w-full rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900
+           px-3 py-2 text-sm placeholder:text-ink-300 focus:border-signal;
+  }
+  .card {
+    @apply rounded-xl border border-ink-100 dark:border-ink-800 bg-white dark:bg-ink-900 shadow-card;
+  }
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { @apply bg-ink-200 dark:bg-ink-800 rounded-full; }
