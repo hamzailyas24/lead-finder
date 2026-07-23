@@ -1,103 +1,126 @@
-# Lead Finder — Phase 1 Scaffold
+# Lead Finder
 
-This is Phase 1 of a phased build. It contains:
+AI-powered lead finder for freelance mobile app developers. Enter a country
++ city, and it discovers local businesses (via OpenStreetMap), scores each
+one 0–100 on how likely they are to need a mobile app, and helps you save,
+filter, export, and reach out to the best leads.
 
-- Full PostgreSQL schema (`backend/migrations/001_init_schema.sql`) covering
-  users, searches, businesses, lead_scores, saved_leads, notes, exports,
-  outreach_messages, activity_logs — with PKs, FKs, indexes, and constraints.
-- A `pg`-based connection pool (`backend/src/config/db.js`) using only
-  parameterized queries (no string-concatenated SQL, no other DB engine).
-- A migration runner (`backend/scripts/migrate.js`).
-- `.env.example` with the exact variables needed — just `DATABASE_URL`.
+No Google Maps, no Supabase/Firebase/MongoDB/SQLite/MySQL — PostgreSQL only,
+OpenStreetMap (Nominatim + Overpass) only.
 
-## To run this part
+## Stack
 
-```bash
-cd backend
-npm install
-cp .env.example .env
-# edit .env and paste your PostgreSQL connection string into DATABASE_URL
-npm run migrate
+| Layer | Tech |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS, React Router, React Query, Axios, Framer Motion, Lucide |
+| Backend | Node.js, Express |
+| Database | PostgreSQL (`pg`, parameterized queries only) |
+| Maps/Location | OpenStreetMap — Nominatim (geocoding) + Overpass (business discovery) |
+
+## Project structure
+
+```
+lead-finder/
+  backend/     — Express API, PostgreSQL schema/migrations, scoring/outreach/export services
+  frontend/    — React + Vite + Tailwind app
+  docs/        — API.md, INSTALLATION.md, DEPLOYMENT.md
 ```
 
-That will create every table in your database.
-
-## Phase 2 — Backend (done)
-
-Full Express API, layered as controllers → services → repositories, all
-PostgreSQL access via parameterized queries in `src/config/db.js` (no
-string-concatenated SQL anywhere).
-
-**Pipeline:** `POST /api/search` → geocode city with Nominatim → discover
-businesses with Overpass (mapped from your 40+ category list to OSM tags in
-`src/utils/categoryTags.js`) → enrich each site (mobile-friendly check,
-Google Play / App Store link detection) → score 0–100 with reasons
-(`src/services/scoringService.js`) → upsert businesses + scores in one
-transaction → return ranked results.
-
-**Endpoints** (all under `/api`, JWT-protected except `/auth/*`):
-- `POST /auth/register`, `POST /auth/login`
-- `POST /search`, `GET /search/recent`, `GET /search/:searchId/results` (filters, sort, pagination)
-- `GET /business/:id`
-- `POST /save`, `GET /save`, `PATCH /save/:id/status`, `DELETE /save/:id`, `POST/GET /save/:id/notes`
-- `POST /export` (csv/xlsx/pdf/json), `GET /export/history`
-- `GET /dashboard`
-- `POST /outreach` (email/linkedin/whatsapp/call_script/follow_up_email), `GET /outreach/:businessId`
-
-Security: Helmet, CORS restricted to `FRONTEND_URL`, global + search-specific
-rate limiting, Zod validation on every input, bcrypt password hashing, JWT
-auth, parameterized queries throughout.
-
-### Run it
+## Getting the code
 
 ```bash
-cd backend
-npm install
-cp .env.example .env   # fill in DATABASE_URL and JWT_SECRET
-npm run migrate
-npm run dev             # starts on http://localhost:4000
+git clone https://github.com/hamzailyas24/lead-finder
+cd lead-finder
 ```
 
-Quick check: `curl http://localhost:4000/api/health`
-
-## Phase 3 — Frontend (done)
-
-React 18 + Vite + Tailwind, React Router, React Query, Axios, Framer Motion,
-Lucide icons — as specified.
-
-**Design:** a data-tool aesthetic (not a marketing template) — ink/near-black
-neutrals with a signal-amber accent used specifically for the lead score
-(the "signal" you're scanning for), Space Grotesk for headings, Inter for
-body, JetBrains Mono for scores/data. The signature element is the circular
-**SignalGauge** — a radar-style ring around every lead score, color-coded by
-tier (teal = Excellent, amber = High/Medium, coral = Low).
-
-**Pages:** Login/Register → Search (location, radius slider, 40+ category
-picker, filters) → Results (sortable, paginated, filterable cards, CSV/Excel/
-PDF/JSON export) → Lead Details (digital presence checklist, scoring reasons,
-estimated opportunity, 5-channel outreach generator) → Dashboard (totals, top
-industries, recent searches, export history) → Saved Leads (status pipeline:
-New → Contacted → Interested → Meeting Scheduled → Proposal Sent → Closed
-Won/Lost, with delete). Dark/light mode toggle persists to localStorage.
-Loading skeletons on results, empty states throughout.
-
-### Run it
+## Quick start
 
 ```bash
+# 1. Backend
+cd backend
+npm install
+cp .env.example .env        # set DATABASE_URL + JWT_SECRET
+npm run migrate
+npm run seed                 # optional: demo user + 3 sample leads
+npm run dev                  # http://localhost:4000
+
+# 2. Frontend (new terminal)
 cd frontend
 npm install
-cp .env.example .env   # VITE_API_URL, defaults to http://localhost:4000/api
-npm run dev             # http://localhost:5173
+cp .env.example .env        # VITE_API_URL, defaults to http://localhost:4000/api
+npm run dev                  # http://localhost:5173
 ```
 
-**Note:** this sandbox has no network access, so `npm install`/`vite build`
-couldn't be run here to verify the build — the code was written and reviewed
-carefully, but please run `npm install && npm run dev` on your machine and
-let me know if anything breaks so I can fix it immediately.
+Sign in with the seeded demo account (`demo@leadfinder.app` / `demo12345`)
+or register a new one, then run a search — e.g. Country: `United Arab
+Emirates`, City: `Dubai`.
 
-## Next phase (not yet built)
+Full setup details and troubleshooting: [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
-- **Phase 4 — Docs & deployment**: API reference doc, installation guide,
-  production deployment guide, seed script for demo data.
+> **Never commit your `.env` files.** This repo's `.gitignore` already
+> excludes them — only `backend/.env.example` and `frontend/.env.example`
+> should ever be tracked. If you ever accidentally push a real
+> `DATABASE_URL` or `JWT_SECRET`, rotate them immediately (a git history
+> rewrite alone is not enough once something's been pushed).
 
-Say "continue" for Phase 4.
+## How it works
+
+`POST /api/search` runs the full pipeline:
+
+1. **Geocode** the city/country with Nominatim → lat/lng
+2. **Discover** businesses within your chosen radius via Overpass, across
+   any of the 40+ supported categories (`backend/src/utils/categoryTags.js`)
+3. **Enrich** each business — checks if the website is mobile-friendly and
+   looks for Google Play / App Store links
+4. **Score** 0–100 (`backend/src/services/scoringService.js`) based on
+   digital presence, rating, review volume, business maturity, and industry
+   fit — with a human-readable list of reasons per lead
+5. **Persist** everything to PostgreSQL and return ranked results
+
+From there you can filter/sort/paginate results, save leads into a status
+pipeline (New → Contacted → Interested → Meeting Scheduled → Proposal Sent
+→ Closed Won/Lost), generate outreach messages (email, LinkedIn, WhatsApp,
+call script, follow-up), and export to CSV/Excel/PDF/JSON.
+
+## Design
+
+A data-tool aesthetic rather than a marketing template — ink/near-black
+neutrals with a signal-amber accent reserved for the lead score itself.
+Space Grotesk for headings, Inter for body, JetBrains Mono for scores/data.
+The signature element is the circular **SignalGauge** — a radar-style ring
+around every score, color-coded by tier (teal = Excellent, amber = High/
+Medium, coral = Low).
+
+## Documentation
+
+- [`docs/API.md`](docs/API.md) — full endpoint reference, filters, error codes
+- [`docs/INSTALLATION.md`](docs/INSTALLATION.md) — local setup from zero, common pitfalls
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — production deployment, required env vars, scaling notes
+
+## Security
+
+Helmet, CORS restricted to `FRONTEND_URL`, global + search-specific rate
+limiting, Zod validation on every input, bcrypt password hashing, JWT auth,
+100% parameterized SQL — no string-concatenated queries anywhere.
+
+## Contributing
+
+```bash
+git checkout -b feature/your-feature-name
+# make changes
+git commit -m "Describe your change"
+git push origin feature/your-feature-name
+# open a pull request
+```
+
+## Notes on external services
+
+Nominatim and Overpass's public instances are free but rate-limited/best-
+effort — fine for development and moderate use. For heavy production
+traffic, consider self-hosting an Overpass instance (see
+`docs/DEPLOYMENT.md`).
+
+## License
+
+Add a license of your choice (e.g. MIT) if this repo is public and you want
+others to know how they can use the code.
